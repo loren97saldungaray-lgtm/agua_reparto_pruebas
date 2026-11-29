@@ -87,9 +87,40 @@ function refreshSelects(){const opts=clients.slice().sort((a,b)=>a.name.localeCo
 function renderClients(){const q=$('clientSearch').value.toLowerCase();const list=clients.filter(c=>[c.name,c.phone,c.address].join(' ').toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'es'));$('clientList').innerHTML=list.length?list.map(c=>{const t=totals(c.id);return `<div class="rowitem"><div class="rowhead"><div><strong>${esc(c.name)}</strong><span class="muted">${esc(c.phone||'Sin teléfono')} · ${esc(c.address||'Sin dirección')}</span><div class="muted" style="font-size:12px">Precio: ${money(c.price)} · Bidones: ${t.qty} · ${esc(c.days||'')}</div></div><div class="right"><div class="money ${t.debt>0?'negative':'positive'}">${money(t.debt)}</div><span class="muted" style="font-size:11px">Saldo</span></div></div><div class="actions" style="margin-top:8px"><button class="btn secondary small" onclick="editClient('${c.id}')">Editar</button><button class="btn secondary small" onclick="openStatement('${c.id}')">Estado de cuenta</button><button class="btn secondary small" onclick="shareStatement('${c.id}')">WhatsApp</button><button class="btn danger small" onclick="deleteClient('${c.id}')">Eliminar</button></div></div>`}).join(''):'<div class="empty">Todavía no hay clientes.</div>';}
 function renderStatement(){const id=$('statementClient').value;if(!id){$('statement').innerHTML='<div class="empty">Elegí un cliente.</div>';return;}const t=totals(id),ms=movements.filter(m=>m.clientId===id).sort((a,b)=>b.date.localeCompare(a.date));$('statement').innerHTML=`<div class="stats"><div class="stat"><small>Ventas</small><strong>${money(t.sales)}</strong></div><div class="stat"><small>Cobros</small><strong>${money(t.paid)}</strong></div><div class="stat"><small>Saldo</small><strong class="${t.debt>0?'negative':'positive'}">${money(t.debt)}</strong></div><div class="stat"><small>Bidones</small><strong>${t.qty}</strong></div></div><div class="actions"><button class="btn secondary small" onclick="shareStatement('${id}')">Compartir por WhatsApp</button></div><div style="margin-top:10px">${ms.slice(0,10).map(m=>`<div class="rowitem"><div class="rowhead"><div><strong>${typeLabel(m.type)} ${m.type==='pago'?'':`· ${m.qty} bidón(es)`}</strong><span class="muted">${m.date} · ${esc(m.note||'')}</span></div><b>${money(m.amount)}</b></div></div>`).join('')||'<div class="empty">Sin movimientos.</div>'}</div>`;}
 function typeLabel(t){return t==='entrega'?'Entrega':t==='devolucion'?'Devolución':'Cobro';}
-function renderHistory(){let arr=movements.slice();const c=$('fClient').value,t=$('fType').value,from=$('fFrom').value,to=$('fTo').value;if(c)arr=arr.filter(m=>m.clientId===c);if(t)arr=arr.filter(m=>m.type===t);if(from)arr=arr.filter(m=>m.date>=from);if(to)arr=arr.filter(m=>m.date<=to);arr.sort((a,b)=>b.date.localeCompare(a.date));$('historyList').innerHTML=arr.length?arr.map(m=>`<div class="rowitem"><div class="rowhead"><div><strong>${esc(clientName(m.clientId))} · ${typeLabel(m.type)}</strong><span class="muted">${m.date} · ${m.type==='pago'?'':`${m.qty} bidón(es) · `}${esc(m.note||'')}</span></div><div class="right"><b>${money(m.amount)}</b><div style="margin-top:5px"><button class="btn danger small" onclick="deleteMovement('${m.id}')">Eliminar</button></div></div></div></div>`).join(''):'<div class="empty">No hay movimientos para esos filtros.</div>';}
+function renderHome(){
+ const picker=$('homeDate');
+ const d=picker?.value||today();
+ const ms=movements.filter(m=>m.date===d);
+ const ex=expenses.filter(e=>e.date===d);
+ const sum=(a,k)=>a.reduce((s,x)=>s+(Number(x[k])||0),0);
+
+ if($('todayLabel'))$('todayLabel').textContent=d;
+
+ $('sEntregas').textContent=sum(ms.filter(m=>m.type==='entrega'),'qty');
+ $('sDevoluciones').textContent=sum(ms.filter(m=>m.type==='devolucion'),'qty');
+
+ const sales=sum(ms.filter(m=>m.type==='entrega'),'amount');
+ const paid=sum(ms.filter(m=>m.type==='pago'),'amount');
+ const cost=sum(ex,'amount');
+
+ $('sVendido').textContent=money(sales);
+ $('sCobrado').textContent=money(paid);
+ $('sGastos').textContent=money(cost);
+ $('sResultado').textContent=money(sales-cost);
+
+ $('sDeuda').textContent=money(clients.reduce((s,c)=>s+totals(c.id).debt,0));
+ $('sBidones').textContent=clients.reduce((s,c)=>s+totals(c.id).qty,0);
+
+ const debtors=clients.map(c=>({c,t:totals(c.id)}))
+  .filter(x=>x.t.debt>0)
+  .sort((a,b)=>b.t.debt-a.t.debt)
+  .slice(0,6);
+
+ $('topDebtors').innerHTML=debtors.length
+  ?debtors.map(x=>`<div class="rowitem rowhead"><strong>${esc(x.c.name)}</strong><b class="negative">${money(x.t.debt)}</b></div>`).join('')
+  :'<div class="empty">No hay saldos pendientes.</div>';
+}
 function renderExpenses(){const arr=expenses.slice().sort((a,b)=>b.date.localeCompare(a.date));$('expenseList').innerHTML=arr.length?arr.map(e=>`<div class="rowitem"><div class="rowhead"><div><strong>${esc(e.description)}</strong><span class="muted">${e.date} · ${esc(e.category)}</span></div><div class="right"><b>${money(e.amount)}</b><div><button class="btn danger small" style="margin-top:5px" onclick="deleteExpense('${e.id}')">Eliminar</button></div></div></div></div>`).join(''):'<div class="empty">Todavía no hay gastos.</div>';}
-function renderHome(){  const d=$('homeDate').value||today();  const ms=movements.filter(m=>m.date===d);  const ex=expenses.filter(e=>e.date===d);  const sum=(a,k)=>a.reduce((s,x)=>s+(Number(x[k])||0),0);   $('sEntregas').textContent=sum(ms.filter(m=>m.type==='entrega'),'qty');  $('sDevoluciones').textContent=sum(ms.filter(m=>m.type==='devolucion'),'qty');   const sales=sum(ms.filter(m=>m.type==='entrega'),'amount');  const paid=sum(ms.filter(m=>m.type==='pago'),'amount');  const cost=sum(ex,'amount');   $('sVendido').textContent=money(sales);  $('sCobrado').textContent=money(paid);  $('sGastos').textContent=money(cost);  $('sResultado').textContent=money(sales-cost);   $('sDeuda').textContent=money(clients.reduce((s,c)=>s+totals(c.id).debt,0));  $('sBidones').textContent=clients.reduce((s,c)=>s+totals(c.id).qty,0);   const debtors=clients   .map(c=>({c,t:totals(c.id)}))   .filter(x=>x.t.debt>0)   .sort((a,b)=>b.t.debt-a.t.debt)   .slice(0,6);   $('topDebtors').innerHTML=debtors.length   ?debtors.map(x=>`<div class="rowitem rowhead"><strong>${esc(x.c.name)}</strong><b class="negative">${money(x.t.debt)}</b></div>`).join('')   :'<div class="empty">No hay saldos pendientes.</div>'; }const d=today(),ms=movements.filter(m=>m.date===d),ex=expenses.filter(e=>e.date===d);const sum=(a,k)=>a.reduce((s,x)=>s+(Number(x[k])||0),0);$('todayLabel').textContent=d;$('sEntregas').textContent=sum(ms.filter(m=>m.type==='entrega'),'qty');$('sDevoluciones').textContent=sum(ms.filter(m=>m.type==='devolucion'),'qty');const sales=sum(ms.filter(m=>m.type==='entrega'),'amount'),paid=sum(ms.filter(m=>m.type==='pago'),'amount'),cost=sum(ex,'amount');$('sVendido').textContent=money(sales);$('sCobrado').textContent=money(paid);$('sGastos').textContent=money(cost);$('sResultado').textContent=money(sales-cost);$('sDeuda').textContent=money(clients.reduce((s,c)=>s+totals(c.id).debt,0));$('sBidones').textContent=clients.reduce((s,c)=>s+totals(c.id).qty,0);const debtors=clients.map(c=>({c,t:totals(c.id)})).filter(x=>x.t.debt>0).sort((a,b)=>b.t.debt-a.t.debt).slice(0,6);$('topDebtors').innerHTML=debtors.length?debtors.map(x=>`<div class="rowitem rowhead"><strong>${esc(x.c.name)}</strong><b class="negative">${money(x.t.debt)}</b></div>`).join(''):'<div class="empty">No hay saldos pendientes.</div>';}
 function renderReport(){const month=$('reportMonth').value||monthNow(),ms=movements.filter(m=>m.date.startsWith(month)),ex=expenses.filter(e=>e.date.startsWith(month));const sum=(a,k)=>a.reduce((s,x)=>s+(Number(x[k])||0),0);const sales=sum(ms.filter(m=>m.type==='entrega'),'amount'),paid=sum(ms.filter(m=>m.type==='pago'),'amount'),cost=sum(ex,'amount');$('rQty').textContent=sum(ms.filter(m=>m.type==='entrega'),'qty');$('rSales').textContent=money(sales);$('rPayments').textContent=money(paid);$('rExpenses').textContent=money(cost);$('rNet').textContent=money(sales-cost);const filled=Number(settings.stockInitial||0)+Number(settings.stockAdjust||0)-movements.filter(m=>m.type==='entrega').reduce((s,m)=>s+m.qty,0)+movements.filter(m=>m.type==='devolucion').reduce((s,m)=>s+m.qty,0);$('stockNow').textContent=filled;$('stockClients').textContent=clients.reduce((s,c)=>s+totals(c.id).qty,0);$('stockInitial').value=settings.stockInitial||0;}
 function renderPaymentQRs(){
  const box=$('paymentQRDisplay');
