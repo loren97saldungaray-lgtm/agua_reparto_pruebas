@@ -120,6 +120,24 @@ function renderHome(){
   ?debtors.map(x=>`<div class="rowitem rowhead"><strong>${esc(x.c.name)}</strong><b class="negative">${money(x.t.debt)}</b></div>`).join('')
   :'<div class="empty">No hay saldos pendientes.</div>';
 }
+ function renderHistory(){
+ let arr=movements.slice();
+ const c=$('fClient').value;
+ const t=$('fType').value;
+ const from=$('fFrom').value;
+ const to=$('fTo').value;
+
+ if(c)arr=arr.filter(m=>m.clientId===c);
+ if(t)arr=arr.filter(m=>m.type===t);
+ if(from)arr=arr.filter(m=>m.date>=from);
+ if(to)arr=arr.filter(m=>m.date<=to);
+
+ arr.sort((a,b)=>b.date.localeCompare(a.date));
+
+ $('historyList').innerHTML=arr.length
+  ?arr.map(m=>`<div class="rowitem"><div class="rowhead"><div><strong>${esc(clientName(m.clientId))} · ${typeLabel(m.type)}</strong><span class="muted">${m.date} · ${m.type==='pago'?'':`${m.qty} bidón(es) · `}${esc(m.note||'')}</span></div><div class="right"><b>${money(m.amount)}</b><div style="margin-top:5px"><button class="btn danger small" onclick="deleteMovement('${m.id}')">Eliminar</button></div></div></div></div>`).join('')
+  :'<div class="empty">No hay movimientos para esos filtros.</div>';
+}
 function renderExpenses(){const arr=expenses.slice().sort((a,b)=>b.date.localeCompare(a.date));$('expenseList').innerHTML=arr.length?arr.map(e=>`<div class="rowitem"><div class="rowhead"><div><strong>${esc(e.description)}</strong><span class="muted">${e.date} · ${esc(e.category)}</span></div><div class="right"><b>${money(e.amount)}</b><div><button class="btn danger small" style="margin-top:5px" onclick="deleteExpense('${e.id}')">Eliminar</button></div></div></div></div>`).join(''):'<div class="empty">Todavía no hay gastos.</div>';}
 function renderReport(){const month=$('reportMonth').value||monthNow(),ms=movements.filter(m=>m.date.startsWith(month)),ex=expenses.filter(e=>e.date.startsWith(month));const sum=(a,k)=>a.reduce((s,x)=>s+(Number(x[k])||0),0);const sales=sum(ms.filter(m=>m.type==='entrega'),'amount'),paid=sum(ms.filter(m=>m.type==='pago'),'amount'),cost=sum(ex,'amount');$('rQty').textContent=sum(ms.filter(m=>m.type==='entrega'),'qty');$('rSales').textContent=money(sales);$('rPayments').textContent=money(paid);$('rExpenses').textContent=money(cost);$('rNet').textContent=money(sales-cost);const filled=Number(settings.stockInitial||0)+Number(settings.stockAdjust||0)-movements.filter(m=>m.type==='entrega').reduce((s,m)=>s+m.qty,0)+movements.filter(m=>m.type==='devolucion').reduce((s,m)=>s+m.qty,0);$('stockNow').textContent=filled;$('stockClients').textContent=clients.reduce((s,c)=>s+totals(c.id).qty,0);$('stockInitial').value=settings.stockInitial||0;}
 function renderPaymentQRs(){
@@ -160,6 +178,9 @@ window.deletePaymentQR=async(key)=>{
 
  alert('QR de '+nombre+' eliminado correctamente.');
 };
+ 
+
+
   function render(){refreshSelects();renderHome();renderClients();renderHistory();renderExpenses();renderStatement();renderReport();$('businessTitle').textContent=settings.businessName||'Agua Reparto';$('businessName').value=settings.businessName||'Agua Reparto';renderPaymentQRs();}
 $('clientForm').addEventListener('submit',async e=>{e.preventDefault();const c={id:uid(),name:$('cName').value.trim(),phone:$('cPhone').value.trim(),address:$('cAddress').value.trim(),price:Number($('cPrice').value)||0,days:$('cDays').value.trim(),note:$('cNote').value.trim(),createdAt:new Date().toISOString()};if(!c.name)return alert('Ingresá el nombre del cliente.');await put('clients',c);e.target.reset();$('cPrice').value=0;await load();showTab('clientes');});
 window.editClient=async id=>{const c=clients.find(x=>x.id===id);if(!c)return;const name=prompt('Nombre del cliente:',c.name);if(name===null)return;if(!name.trim())return alert('El nombre no puede quedar vacío.');const price=prompt('Precio por bidón:',c.price);if(price===null)return;const n=Number(price);if(!Number.isFinite(n)||n<0)return alert('Precio inválido.');const phone=prompt('Teléfono:',c.phone||'');if(phone===null)return;const address=prompt('Dirección:',c.address||'');if(address===null)return;const days=prompt('Días habituales:',c.days||'');if(days===null)return;const note=prompt('Nota:',c.note||'');if(note===null)return;Object.assign(c,{name:name.trim(),price:n,phone,address,days,note});await put('clients',c);await load();};
@@ -176,7 +197,7 @@ window.deleteMovement=async id=>{if(!confirm('¿Eliminar este movimiento? Esta a
 $('expenseForm').addEventListener('submit',async e=>{e.preventDefault();const amount=Number($('eAmount').value);if(!Number.isFinite(amount)||amount<=0)return alert('Ingresá un importe válido.');await put('expenses',{id:uid(),description:$('eDesc').value.trim(),category:$('eCategory').value,amount,date:$('eDate').value,createdAt:new Date().toISOString()});e.target.reset();$('eDate').value=today();await load();});
 window.deleteExpense=async id=>{if(confirm('¿Eliminar este gasto?')){await del('expenses',id);await load();}};
 $('reportMonth').addEventListener('change',renderReport);
-  $('homeDate').addEventListener('change',renderHome);
+  if($('homeDate')){  $('homeDate').addEventListener('change',renderHome); }
 window.saveStock=async()=>{settings.stockInitial=Math.max(0,Number($('stockInitial').value)||0);await put('settings',{key:'main',...settings});await load();};
 window.applyAdjustment=async()=>{const n=Number($('stockAdjust').value);if(!Number.isInteger(n)||n===0)return alert('Ingresá un ajuste entero distinto de cero.');settings.stockAdjust=Number(settings.stockAdjust||0)+n;await put('settings',{key:'main',...settings});$('stockAdjust').value='';await load();};
 window.saveSettings=async()=>{settings.businessName=$('businessName').value.trim()||'Agua Reparto';await put('settings',{key:'main',...settings});await load();};
@@ -219,7 +240,23 @@ $('restoreFile').addEventListener('change',async e=>{const f=e.target.files[0];i
 window.clearAll=async()=>{if(!confirm('¿Seguro que querés borrar TODOS los clientes, movimientos, gastos y ajustes?'))return;if(!confirm('Esta acción no se puede deshacer. ¿Borrar definitivamente?'))return;await Promise.all(['clients','movements','expenses'].map(s=>replaceAll(s,[])));settings={businessName:'Agua Reparto',stockInitial:0,stockAdjust:0};await put('settings',{key:'main',...settings});await load();showTab('inicio');};
 window.exportCSV=()=>{const rows=[['Fecha','Cliente','Tipo','Cantidad','Importe','Nota'],...movements.map(m=>[m.date,clientName(m.clientId),typeLabel(m.type),m.qty||0,m.amount||0,m.note||''])];download(`movimientos-${today()}.csv`,'\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n'),'text/csv;charset=utf-8');};
 window.exportReportCSV=()=>{const month=$('reportMonth').value||monthNow(),ms=movements.filter(m=>m.date.startsWith(month)),ex=expenses.filter(e=>e.date.startsWith(month));const sum=(a,k)=>a.reduce((s,x)=>s+(Number(x[k])||0),0);const rows=[['Informe mensual',month],['Bidones entregados',sum(ms.filter(m=>m.type==='entrega'),'qty')],['Ventas',sum(ms.filter(m=>m.type==='entrega'),'amount')],['Cobros',sum(ms.filter(m=>m.type==='pago'),'amount')],['Gastos',sum(ex,'amount')],['Resultado ventas menos gastos',sum(ms.filter(m=>m.type==='entrega'),'amount')-sum(ex,'amount')]];download(`informe-${month}.csv`,'\ufeff'+rows.map(r=>r.join(';')).join('\n'),'text/csv;charset=utf-8');};
-async function load(){clients=await all('clients');movements=await all('movements');expenses=await all('expenses');const s=await all('settings');const main=s.find(x=>x.key==='main');if(main)settings={...settings,...main};render();}
-(async()=>{try{db=await openDB();$('mDate').value=today();$('eDate').value=today();$('reportMonth').value=monthNow();await load();}catch(err){alert('No se pudo iniciar el almacenamiento local. Probá con un navegador actualizado. '+err.message);}})();
-  $('homeDate').value=today();
+async function load(){
+ if(!db){
+  console.error('La base de datos todavía no está abierta.');
+  return;
+ }
+
+ clients=await all('clients');
+ movements=await all('movements');
+ expenses=await all('expenses');
+
+ const s=await all('settings');
+ const main=s.find(x=>x.key==='main');
+
+ if(main)settings={...settings,...main};
+
+ render();
+}
+ (async()=>{try{db=await openDB();$('mDate').value=today();$('eDate').value=today();$('reportMonth').value=monthNow();await load();}catch(err){alert('No se pudo iniciar el almacenamiento local. Probá con un navegador actualizado. '+err.message);}})();
+  if($('homeDate'))$('homeDate').value=today();
 </script></body></html>
