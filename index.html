@@ -12,7 +12,23 @@
 <nav class="tabs" aria-label="Secciones"><button class="tab active" data-tab="inicio">Resumen</button><button class="tab" data-tab="clientes">Clientes</button><button class="tab" data-tab="movimientos">Entregas y cobros</button><button class="tab" data-tab="historial">Historial</button><button class="tab" data-tab="gastos">Gastos</button><button class="tab" data-tab="informes">Informes</button><button class="tab" data-tab="datos">Datos y ajustes</button></nav>
 <section id="inicio" class="panel active"><div class="sectiontitle"><h2>Resumen de hoy</h2><span id="todayLabel" class="muted"></span></div><div class="stats"><div class="stat"><small>Entregas de hoy</small><strong id="sEntregas">0</strong></div><div class="stat"><small>Bidones devueltos</small><strong id="sDevoluciones">0</strong></div><div class="stat"><small>Importe vendido</small><strong id="sVendido">$0</strong></div><div class="stat"><small>Dinero cobrado</small><strong id="sCobrado">$0</strong></div></div><div class="stats"><div class="stat"><small>Deuda total de clientes</small><strong id="sDeuda">$0</strong></div><div class="stat"><small>Bidones en clientes</small><strong id="sBidones">0</strong></div><div class="stat"><small>Gastos de hoy</small><strong id="sGastos">$0</strong></div><div class="stat"><small>Resultado del día*</small><strong id="sResultado">$0</strong></div></div><div class="notice">*Resultado estimado: ventas registradas menos gastos del día. Los cobros son dinero recibido, no ventas nuevas.</div><div class="card" style="margin-top:13px"><div class="sectiontitle"><h2>Clientes con saldo pendiente</h2><button class="btn secondary small" onclick="showTab('clientes')">Ver clientes</button></div><div id="topDebtors"></div></div></section>
 <section id="clientes" class="panel"><div class="two"><div class="card"><h2>Agregar cliente</h2><form id="clientForm"><div class="field"><label>Nombre *</label><input id="cName" required maxlength="80" placeholder="Nombre del cliente"></div><div class="grid"><div class="field"><label>Teléfono</label><input id="cPhone" inputmode="tel" placeholder="Teléfono"></div><div class="field"><label>Precio por bidón ($)</label><input id="cPrice" type="number" min="0" step="0.01" value="0"></div></div><div class="field"><label>Dirección</label><input id="cAddress" placeholder="Dirección"></div><div class="grid"><div class="field"><label>Días habituales</label><input id="cDays" placeholder="Ej. lunes y jueves"></div><div class="field"><label>Nota</label><input id="cNote" placeholder="Indicaciones"></div></div><button class="btn" type="submit">Guardar cliente</button></form></div><div class="card"><h2>Buscar clientes</h2><div class="field"><input id="clientSearch" placeholder="Buscar por nombre, teléfono o dirección..."></div><div id="clientList"></div></div></div></section>
-<section id="movimientos" class="panel"><div class="two"><div class="card"><h2>Registrar movimiento</h2><form id="movementForm"><div class="field"><label>Cliente *</label><select id="mClient" required></select></div><div class="field"><label>Tipo de movimiento</label><select id="mType"><option value="entrega">Entrega de bidones</option><option value="devolucion">Devolución de bidones</option><option value="pago">Cobro / pago</option></select></div><div class="grid"><div class="field" id="qtyField"><label>Cantidad de bidones</label><input id="mQty" type="number" min="1" step="1" value="1"></div><div class="field" id="amountField"><label>Importe ($)</label><input id="mAmount" type="number" min="0.01" step="0.01" placeholder="0"></div></div><div class="field"><label>Fecha</label><input id="mDate" type="date" required></div><div class="field"><label>Nota</label><input id="mNote" placeholder="Opcional"></div><div id="autoPrice" class="muted" style="font-size:12px;margin-bottom:10px"></div><button class="btn" type="submit">Guardar movimiento</button></form></div><div class="card"><h2>Estado de cuenta</h2><div class="field"><label>Elegir cliente</label><select id="statementClient"></select></div><div id="statement"></div></div></div></section>
+<section id="movimientos" class="panel"><div class="two"><div class="card"><h2>Registrar movimiento</h2><form id="movementForm"><div class="field"><label>Cliente *</label><select id="mClient" required></select></div><div class="field"><label>Tipo de movimiento</label><select id="mType"><option value="entrega">Entrega de bidones</option><option value="devolucion">Devolución de bidones</option><option value="pago">Cobro / pago</option></select></div><div class="grid"><div class="field" id="qtyField"><label>Cantidad de bidones</label><input id="mQty" type="number" min="1" step="1" value="1"></div><div class="field" id="amountField"><label>Importe ($)</label><input id="mAmount" type="number" min="0.01" step="0.01" placeholder="0"></div></div><div class="field hidden" id="paymentMethodField">
+ <label>Medio de pago</label>
+ <select id="paymentMethod">
+  <option value="mercadoPagoQR">Mercado Pago</option>
+  <option value="cuentaDNIQR">Cuenta DNI</option>
+ </select>
+</div>
+
+<div class="field hidden" id="paymentQRActionField">
+ <button type="button" class="btn secondary" onclick="showPaymentQR()">
+  Mostrar QR para cobrar
+ </button>
+</div>
+
+<div id="paymentQRPreview" class="hidden"></div>
+
+$('mType').addEventListener('change',()=>{  const t=$('mType').value;  $('qtyField').classList.toggle('hidden',t==='pago');  $('amountField').classList.toggle('hidden',t==='devolucion');  $('paymentMethodField').classList.toggle('hidden',t!=='pago');  $('paymentQRActionField').classList.toggle('hidden',t!=='pago');  $('paymentQRPreview').classList.add('hidden');  $('paymentQRPreview').innerHTML='';  updateAutoPrice(); });<div class="field"><label>Nota</label><input id="mNote" placeholder="Opcional"></div><div id="autoPrice" class="muted" style="font-size:12px;margin-bottom:10px"></div><button class="btn" type="submit">Guardar movimiento</button></form></div><div class="card"><h2>Estado de cuenta</h2><div class="field"><label>Elegir cliente</label><select id="statementClient"></select></div><div id="statement"></div></div></div></section>
 <section id="historial" class="panel"><div class="card"><div class="sectiontitle"><h2>Historial de movimientos</h2><button class="btn secondary small" onclick="exportCSV()">Exportar CSV</button></div><div class="grid"><div class="field"><label>Cliente</label><select id="fClient"><option value="">Todos</option></select></div><div class="field"><label>Tipo</label><select id="fType"><option value="">Todos</option><option value="entrega">Entrega</option><option value="devolucion">Devolución</option><option value="pago">Cobro</option></select></div><div class="field"><label>Desde</label><input id="fFrom" type="date"></div><div class="field"><label>Hasta</label><input id="fTo" type="date"></div></div><div id="historyList"></div></div></section>
 <section id="gastos" class="panel"><div class="two"><div class="card"><h2>Registrar gasto</h2><form id="expenseForm"><div class="field"><label>Descripción *</label><input id="eDesc" required placeholder="Combustible, mantenimiento..."></div><div class="grid"><div class="field"><label>Categoría</label><select id="eCategory"><option>Combustible</option><option>Mantenimiento</option><option>Compra de mercadería</option><option>Servicios</option><option>Otro</option></select></div><div class="field"><label>Importe ($) *</label><input id="eAmount" type="number" min="0.01" step="0.01" required></div></div><div class="field"><label>Fecha</label><input id="eDate" type="date" required></div><button class="btn">Guardar gasto</button></form></div><div class="card"><h2>Gastos registrados</h2><div id="expenseList"></div></div></div></section>
 <section id="informes" class="panel"><div class="card"><h2>Informe mensual</h2><div class="field" style="max-width:240px"><label>Mes</label><input id="reportMonth" type="month"></div><div class="stats"><div class="stat"><small>Bidones entregados</small><strong id="rQty">0</strong></div><div class="stat"><small>Ventas</small><strong id="rSales">$0</strong></div><div class="stat"><small>Cobros</small><strong id="rPayments">$0</strong></div><div class="stat"><small>Gastos</small><strong id="rExpenses">$0</strong></div></div><div class="stat"><small>Resultado estimado del mes (ventas − gastos)</small><strong id="rNet">$0</strong></div><div class="actions" style="margin-top:12px"><button class="btn secondary" onclick="exportCSV()">Exportar movimientos CSV</button><button class="btn secondary" onclick="exportReportCSV()">Exportar informe CSV</button></div></div><div class="card"><h2>Stock de envases</h2><div class="notice">Para llevar un stock real, ingresá el stock inicial. Las entregas descuentan envases disponibles y las devoluciones los vuelven a sumar.</div><div class="grid" style="margin-top:12px"><div class="field"><label>Stock inicial de envases llenos</label><input id="stockInitial" type="number" min="0" step="1"></div><div class="field"><label>Ajuste de stock (+ / −)</label><input id="stockAdjust" type="number" step="1" placeholder="Ej. 10 o -2"></div></div><div class="actions"><button class="btn" onclick="saveStock()">Guardar stock</button><button class="btn secondary" onclick="applyAdjustment()">Aplicar ajuste</button></div><p>Stock estimado de envases llenos: <strong id="stockNow">0</strong></p><p>Envases en poder de clientes: <strong id="stockClients">0</strong></p></div></section>
@@ -165,6 +181,33 @@ function renderPaymentQRs(){
  }
 }
 
+ window.showPaymentQR=()=>{
+ const key=$('paymentMethod').value;
+ const monto=Number($('mAmount').value);
+
+ if(!settings[key]){
+  alert('No tenés cargado el QR de ese medio de pago. Cargalo en Datos y ajustes.');
+  return;
+ }
+
+ if(!Number.isFinite(monto)||monto<=0){
+  alert('Ingresá un importe válido antes de mostrar el QR.');
+  return;
+ }
+
+ const nombre=key==='mercadoPagoQR'?'Mercado Pago':'Cuenta DNI';
+
+ $('paymentQRPreview').innerHTML=`
+  <div class="card" style="text-align:center;margin-top:12px">
+   <h3>${nombre}</h3>
+   <p>Importe a cobrar: <strong>${money(monto)}</strong></p>
+   <img src="${settings[key]}" alt="QR de ${nombre}" style="width:100%;max-width:260px;height:auto;object-fit:contain">
+   <p class="muted">Escaneá este código para realizar el pago.</p>
+  </div>
+ `;
+
+ $('paymentQRPreview').classList.remove('hidden');
+};
 window.deletePaymentQR=async(key)=>{
  if(key!=='mercadoPagoQR'&&key!=='cuentaDNIQR')return;
 
