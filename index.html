@@ -233,7 +233,17 @@ $('clientSearch').addEventListener('input',renderClients);
 function updateAutoPrice(){const c=clients.find(x=>x.id===$('mClient').value);$('autoPrice').textContent=$('mType').value==='entrega'&&c?`Precio actual: ${money(c.price)} por bidón. Total sugerido: ${money(c.price*(Number($('mQty').value)||0))}`:'';}
 $('mClient').addEventListener('change',updateAutoPrice);$('mQty').addEventListener('input',updateAutoPrice);
 $('movementForm').addEventListener('submit',async e=>{e.preventDefault();const type=$('mType').value,c=clients.find(x=>x.id===$('mClient').value),date=$('mDate').value;if(!c)return alert('Primero agregá un cliente.');let qty=0,amount=0;if(type==='entrega'){qty=Number($('mQty').value);if(!Number.isInteger(qty)||qty<=0)return alert('Ingresá una cantidad válida.');amount=Number($('mAmount').value||qty*c.price);if(!Number.isFinite(amount)||amount<=0)return alert('Ingresá un importe válido para la entrega.');}else if(type==='devolucion'){qty=Number($('mQty').value);if(!Number.isInteger(qty)||qty<=0)return alert('Ingresá una cantidad válida.');}else{amount=Number($('mAmount').value);if(!Number.isFinite(amount)||amount<=0)return alert('Ingresá un importe de cobro válido.');}const m={id:uid(),clientId:c.id,type,date,qty,amount,note:$('mNote').value.trim(),createdAt:new Date().toISOString()};await put('movements',m);e.target.reset();$('mDate').value=today();$('mQty').value=1;$('mType').value='entrega';$('qtyField').classList.remove('hidden');$('amountField').classList.remove('hidden');await load();showTab('movimientos');});
-$('mAmount').addEventListener('input',()=>{});$('statementClient').addEventListener('change',renderStatement);window.openStatement=id=>{showTab('movimientos');$('statementClient').value=id;renderStatement();};
+$('mType').addEventListener('change',()=>{
+ const t=$('mType').value;
+ $('qtyField').classList.toggle('hidden',t==='pago');
+ $('amountField').classList.toggle('hidden',t==='devolucion');
+ $('paymentMethodField').classList.toggle('hidden',t!=='pago');
+ $('paymentQRActionField').classList.toggle('hidden',t!=='pago');
+ $('paymentQRPreview').classList.add('hidden');
+ $('paymentQRPreview').innerHTML='';
+ updateAutoPrice();
+});
+ $('mAmount').addEventListener('input',()=>{});$('statementClient').addEventListener('change',renderStatement);window.openStatement=id=>{showTab('movimientos');$('statementClient').value=id;renderStatement();};
 window.shareStatement=id=>{const c=clients.find(x=>x.id===id);if(!c)return;const t=totals(id);const msg=`Estado de cuenta - ${c.name}\nVentas: ${money(t.sales)}\nCobros: ${money(t.paid)}\nSaldo pendiente: ${money(t.debt)}\nBidones en su poder: ${t.qty}`;const phone=(c.phone||'').replace(/\D/g,'');window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`,'_blank','noopener');};
 window.deleteMovement=async id=>{if(!confirm('¿Eliminar este movimiento? Esta acción modifica el saldo del cliente.'))return;await del('movements',id);await load();};
 ['fClient','fType','fFrom','fTo'].forEach(id=>$(id).addEventListener('change',renderHistory));
